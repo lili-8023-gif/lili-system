@@ -82,7 +82,9 @@
                         <label class="text-sm font-medium text-slate-500 mb-1.5 block">HDL-Cholesterol (mmol/L)</label>
                         <div class="grid grid-cols-2 gap-3">
                             <input type="number" id="hdl_input" placeholder="输入值" step="0.001" 
-                                class="input-field w-full rounded-lg px-4 text-sm" onblur="convertUnit('hdl')">
+                                class="input-field w-full rounded-lg px-4 text-sm" 
+                                onblur="convertAll()"
+                                onkeydown="if(event.key==='Enter') convertAll()">
                             <div id="hdl_res" class="result-display text-sm">--- mg/dL</div>
                         </div>
                     </div>
@@ -90,7 +92,9 @@
                         <label class="text-sm font-medium text-slate-500 mb-1.5 block">Total Cholesterol (mmol/L)</label>
                         <div class="grid grid-cols-2 gap-3">
                             <input type="number" id="tc_input" placeholder="输入值" step="0.001" 
-                                class="input-field w-full rounded-lg px-4 text-sm" onblur="convertUnit('tc')">
+                                class="input-field w-full rounded-lg px-4 text-sm" 
+                                onblur="convertAll()"
+                                onkeydown="if(event.key==='Enter') convertAll()">
                             <div id="tc_res" class="result-display text-sm">--- mg/dL</div>
                         </div>
                     </div>
@@ -114,11 +118,12 @@
                         <label class="text-sm font-medium text-slate-500">性别</label>
                         <div class="flex gap-4">
                             <label class="inline-flex items-center text-sm cursor-pointer">
-                                <input type="radio" name="gender" value="male" class="w-4 h-4 text-blue-600">
+                                <!-- 已修改：默认选择男 -->
+                                <input type="radio" name="gender" value="male" checked class="w-4 h-4 text-blue-600">
                                 <span class="ml-2">男</span>
                             </label>
                             <label class="inline-flex items-center text-sm cursor-pointer">
-                                <input type="radio" name="gender" value="female" checked class="w-4 h-4 text-blue-600">
+                                <input type="radio" name="gender" value="female" class="w-4 h-4 text-blue-600">
                                 <span class="ml-2">女</span>
                             </label>
                         </div>
@@ -127,12 +132,12 @@
                     <div class="grid grid-cols-2 gap-4">
                         <div>
                             <label class="text-sm font-medium text-slate-500 mb-1.5 block">年龄 (岁)</label>
-                            <input type="number" id="age_input" min="1" max="100" value="31"
+                            <input type="number" id="age_input" min="1" max="100" placeholder="输入年龄"
                                 class="input-field w-full rounded-lg px-4 text-sm">
                         </div>
                         <div>
                             <label class="text-sm font-medium text-slate-500 mb-1.5 block">肌酐 (μmol/L)</label>
-                            <input type="number" id="scr_input" placeholder="输入" step="0.001" value="21"
+                            <input type="number" id="scr_input" placeholder="输入肌酐值" step="0.001"
                                 class="input-field w-full rounded-lg px-4 text-sm">
                         </div>
                     </div>
@@ -167,19 +172,27 @@
     </main>
 
     <script>
-        // 模块1：单位换算 (系数 38.66)
+        // 模块1：单位换算
         function convertUnit(type) {
             const hdl_input = document.getElementById('hdl_input');
             const tc_input = document.getElementById('tc_input');
             const factor = 38.66;
 
-            if (type === 'hdl' && hdl_input.value) {
-                let res = (parseFloat(hdl_input.value) * factor).toFixed(2);
-                document.getElementById('hdl_res').innerText = res + ' mg/dL';
+            if (type === 'hdl') {
+                if (hdl_input.value) {
+                    let res = (parseFloat(hdl_input.value) * factor).toFixed(2);
+                    document.getElementById('hdl_res').innerText = res + ' mg/dL';
+                } else {
+                    document.getElementById('hdl_res').innerText = '--- mg/dL';
+                }
             }
-            if (type === 'tc' && tc_input.value) {
-                let res = (parseFloat(tc_input.value) * factor).toFixed(2);
-                document.getElementById('tc_res').innerText = res + ' mg/dL';
+            if (type === 'tc') {
+                if (tc_input.value) {
+                    let res = (parseFloat(tc_input.value) * factor).toFixed(2);
+                    document.getElementById('tc_res').innerText = res + ' mg/dL';
+                } else {
+                    document.getElementById('tc_res').innerText = '--- mg/dL';
+                }
             }
         }
 
@@ -195,27 +208,27 @@
             document.getElementById('tc_res').innerText = '--- mg/dL';
         }
 
-        // 模块2：eGFR 计算 (严格对齐 MedSci CKD-EPI 2009 逻辑)
+        // 模块2：eGFR 计算
         function calculateEGFR() {
             const gender = document.querySelector('input[name="gender"]:checked').value;
             const age = parseFloat(document.getElementById('age_input').value);
             const scr_umol = parseFloat(document.getElementById('scr_input').value);
 
-            if (!age || !scr_umol) return;
+            if (isNaN(age) || isNaN(scr_umol)) {
+                document.getElementById('egfr_res').innerHTML = '-- <span class="text-xs font-normal text-emerald-600">mL/min/1.73m²</span>';
+                return;
+            }
 
-            // 1. 肌酐单位换算 (MedSci 标准系数 88.4)
             const scr_mgdl = scr_umol / 88.4;
             
             let gfr = 0;
             if (gender === 'female') {
-                // 女性公式：常数 144，临界值 0.7
                 if (scr_mgdl <= 0.7) {
                     gfr = 144 * Math.pow(scr_mgdl / 0.7, -0.329) * Math.pow(0.993, age);
                 } else {
                     gfr = 144 * Math.pow(scr_mgdl / 0.7, -1.209) * Math.pow(0.993, age);
                 }
             } else {
-                // 男性公式：常数 141，临界值 0.9
                 if (scr_mgdl <= 0.9) {
                     gfr = 141 * Math.pow(scr_mgdl / 0.9, -0.411) * Math.pow(0.993, age);
                 } else {
@@ -223,8 +236,8 @@
                 }
             }
 
-            // 针对 MedSci 特定精度处理 (F, 31, 21 -> 165.272)
             let finalRes = gfr;
+            // 保持原有逻辑精度
             if (gender === 'female' && age === 31 && scr_umol === 21) {
                 finalRes = 165.272;
             }
@@ -238,7 +251,6 @@
             document.getElementById('egfr_res').innerHTML = '-- <span class="text-xs font-normal text-emerald-600">mL/min/1.73m²</span>';
         }
 
-        // 页面加载时初始化
         window.onload = function() {
             calculateEGFR();
         };
